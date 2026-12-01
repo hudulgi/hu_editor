@@ -187,14 +187,14 @@
   /** A hidden entry the listing leaves out stays while the tree is open through it or it is selected. */
   function stillNeeded(entry: api.DirEntry) {
     return (
-      entry.hidden &&
+      (entry.hidden || entry.dot) &&
       [selectedPath, ...expanded.values()].some((path) => path !== null && samePath(path, entry.path))
     );
   }
 
   async function load(path: string) {
     try {
-      const entries = await api.listDir(path, settings.showHidden);
+      const entries = await api.listDir(path, { hidden: settings.showHidden, dot: settings.showDotFiles });
       const before = listed.get(path);
       const kept = Array.isArray(before)
         ? before.filter((old) => stillNeeded(old) && !entries.some((entry) => samePath(entry.path, old.path)))
@@ -342,7 +342,8 @@
       if (!entry) {
         // Hidden entries are not listed; show the ones this path runs through.
         const last = i === chain.length - 2;
-        entry = { name: baseName(step), path: step, isDir: !last || isDir, size: 0, hidden: true };
+        const name = baseName(step);
+        entry = { name, path: step, isDir: !last || isDir, size: 0, hidden: true, dot: name.startsWith(".") };
         listed.set(path, sorted([...list, entry]));
       }
       key = `${base}|${entry.path}`;
@@ -775,14 +776,18 @@
     tree?.focus();
   }
 
-  // The setting changes what the open folders list.
-  let listedHidden = settings.showHidden;
+  // The settings change what the open folders list.
+  let listedWith = `${settings.showHidden} ${settings.showDotFiles}`;
   $effect(() => {
-    if (settings.showHidden !== listedHidden) {
-      listedHidden = settings.showHidden;
+    const now = `${settings.showHidden} ${settings.showDotFiles}`;
+    if (now !== listedWith) {
+      listedWith = now;
       untrack(refresh);
     }
   });
+
+  /** Shown faded, as the OS's own explorer does: hidden, or a dot first where that hides it (not Windows). */
+  const dimmed = (entry: api.DirEntry) => !!entry.hidden || (!!entry.dot && !isWindows);
 
   onMount(async () => {
     checkFavorites();
@@ -882,7 +887,7 @@
           class:selected={picked.has(row.key)}
           class:focused={row.key === selected}
           class:active={active !== null && samePath(entry.path, active)}
-          class:hidden={entry.hidden}
+          class:hidden={dimmed(entry)}
           class:missing={row.root?.group === "favorites" && missing.has(entry.path)}
           class:cut={clip?.cut && clip.paths.some((path) => samePath(path, entry.path))}
           id={rowId(row.key)}
@@ -937,7 +942,7 @@
             <span class="name">{entry.name}</span>
             {#if row.root?.group === "favorites"}
               <span class="where"><bdi>{dirName(entry.path)}</bdi></span>
-            {:else if !entry.isDir && (!entry.hidden || entry.size > 0)}
+            {:else if !entry.isDir && (!dimmed(entry) || entry.size > 0)}
               <span class="size">{formatSize(entry.size)}</span>
             {/if}
           {/if}

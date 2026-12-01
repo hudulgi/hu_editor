@@ -26,6 +26,8 @@ export const en = {
   "menu.goto": "Go to Line…",
   "menu.view": "View",
   "menu.explorer": "Explorer",
+  "menu.hiddenItems": "Hidden Items",
+  "menu.dotItems": "Items Starting with a Dot",
   "menu.lineNumbers": "Line Numbers",
   "menu.highlightLine": "Highlight Current Line",
   "menu.syntax": "Syntax Highlighting",
@@ -331,7 +333,8 @@ export const en = {
 
   "settings.language": "Language",
   "settings.restoreSession": "Reopen the last files at startup",
-  "settings.showHidden": "Show hidden files in the explorer",
+  "settings.showHidden": "Show hidden items in the explorer",
+  "settings.showDotFiles": "Show items whose names start with a dot (.git, .vscode) in the explorer",
 
   "settings.fontFamily": "Font",
   "settings.fontDefault": "Default (Consolas family)",

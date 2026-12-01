@@ -1759,6 +1759,8 @@
           { label: t("menu.palette"), key: "C", shortcut: "Ctrl+Shift+P", run: openPalette },
           "separator",
           { label: t("menu.explorer"), key: "E", shortcut: "Ctrl+B", checked: sidebarOpen, run: () => (sidebarOpen = !sidebarOpen) },
+          { label: t("menu.hiddenItems"), key: "I", checked: settings.showHidden, run: () => (settings.showHidden = !settings.showHidden) },
+          { label: t("menu.dotItems"), key: "T", checked: settings.showDotFiles, run: () => (settings.showDotFiles = !settings.showDotFiles) },
           "separator",
           { label: t("menu.lineNumbers"), key: "N", checked: settings.lineNumbers, run: () => (settings.lineNumbers = !settings.lineNumbers) },
           { label: t("menu.highlightLine"), key: "H", checked: settings.highlightLine, run: () => (settings.highlightLine = !settings.highlightLine) },

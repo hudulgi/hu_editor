@@ -274,6 +274,7 @@
         {@render check(t("settings.restoreSession"), draft.restoreSession, (on) => (draft.restoreSession = on))}
         {@render check(t("settings.autoSave"), draft.autoSave, (on) => (draft.autoSave = on))}
         {@render check(t("settings.showHidden"), draft.showHidden, (on) => (draft.showHidden = on))}
+        {@render check(t("settings.showDotFiles"), draft.showDotFiles, (on) => (draft.showDotFiles = on))}
       {:else if category === "editor"}
         <div class="field">
           <label for="settings-font">{t("settings.fontFamily")}</label>

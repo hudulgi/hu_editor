@@ -328,8 +328,8 @@ pub async fn roots() -> Vec<dir::Root> {
 }
 
 #[tauri::command]
-pub async fn list_dir(path: PathBuf, show_hidden: bool) -> Result<Vec<dir::Entry>, String> {
-    blocking(move || dir::list(&path, show_hidden).map_err(|e| at_path(&path, &e))).await
+pub async fn list_dir(path: PathBuf, shown: dir::Shown) -> Result<Vec<dir::Entry>, String> {
+    blocking(move || dir::list(&path, shown).map_err(|e| at_path(&path, &e))).await
 }
 
 #[tauri::command]

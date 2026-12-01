@@ -6,13 +6,17 @@ import { emit, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "./api";
 import type { Encoding } from "./api";
+import { isWindows } from "./format";
 
 export type Language = "en" | "ko";
 
 export interface Settings {
   language: Language;
   restoreSession: boolean;
+  /** Entries the OS marks hidden, in the explorer. */
   showHidden: boolean;
+  /** Entries named with a dot first, as `.git`: shown on Windows as its own explorer shows them, hidden elsewhere. */
+  showDotFiles: boolean;
   /** Empty: the built-in list of monospaced fonts. */
   fontFamily: string;
   fontSize: number;
@@ -47,6 +51,7 @@ export function defaults(): Settings {
     language: navigator.language.toLowerCase().startsWith("ko") ? "ko" : "en",
     restoreSession: true,
     showHidden: false,
+    showDotFiles: isWindows,
     fontFamily: "",
     fontSize: 13,
     lineNumbers: true,
@@ -83,6 +88,8 @@ function usable(saved: Partial<Settings>): Partial<Settings> {
   for (const key of Object.keys(base) as (keyof Settings)[]) {
     if (typeof saved[key] === typeof base[key]) Object.assign(out, { [key]: saved[key] });
   }
+  // Hidden files once took in dot files too: whoever showed them goes on seeing both.
+  if (saved.showHidden === true && saved.showDotFiles === undefined) out.showDotFiles = true;
   if (out.language !== "en" && out.language !== "ko") delete out.language;
   if (out.newFileEol && !["os", "crlf", "lf"].includes(out.newFileEol)) delete out.newFileEol;
   if (out.blkDefault && !["nastran", "abaqus"].includes(out.blkDefault)) delete out.blkDefault;

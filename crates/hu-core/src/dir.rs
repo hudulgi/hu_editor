@@ -7,7 +7,7 @@ use std::fs::{self, Metadata};
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::problem::Problem;
 
@@ -19,8 +19,21 @@ pub struct Entry {
     pub is_dir: bool,
     /// File size in bytes; 0 for directories.
     pub size: u64,
-    /// A dot file, or marked hidden by the OS.
+    /// Marked hidden (or system) by the OS.
     pub hidden: bool,
+    /// Named with a dot first, as `.git`: hidden by convention on macOS and
+    /// Linux, though not on Windows.
+    pub dot: bool,
+}
+
+/// What a listing leaves in besides the usual entries.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Shown {
+    /// Entries the OS marks hidden.
+    pub hidden: bool,
+    /// Entries named with a dot first, unless the OS marks them hidden too.
+    pub dot: bool,
 }
 
 /// A top-level location in the explorer.
@@ -118,7 +131,7 @@ fn drives() -> Vec<Root> {
         kind: RootKind::Drive,
     }];
     #[cfg(target_os = "macos")]
-    if let Ok(volumes) = list(Path::new("/Volumes"), false) {
+    if let Ok(volumes) = list(Path::new("/Volumes"), Shown::default()) {
         // The boot volume is a link back to `/`.
         let is_boot = |path: &str| fs::canonicalize(path).is_ok_and(|p| p == Path::new("/"));
         roots.extend(
@@ -136,10 +149,10 @@ fn drives() -> Vec<Root> {
     roots
 }
 
-/// Lists `dir` in no particular order, with hidden entries (dot files, and
-/// files the OS marks hidden) if asked. Entries that cannot be read, such as
-/// broken links, are skipped.
-pub fn list(dir: &Path, show_hidden: bool) -> io::Result<Vec<Entry>> {
+/// Lists `dir` in no particular order, with the entries the OS marks hidden
+/// and those named with a dot first if asked. Entries that cannot be read,
+/// such as broken links, are skipped.
+pub fn list(dir: &Path, shown: Shown) -> io::Result<Vec<Entry>> {
     let mut entries = Vec::new();
     for entry in fs::read_dir(dir)? {
         let Ok(entry) = entry else { continue };
@@ -150,8 +163,8 @@ pub fn list(dir: &Path, show_hidden: bool) -> io::Result<Vec<Entry>> {
             _ => entry.metadata(),
         };
         let Ok(meta) = meta else { continue };
-        let hidden = name.starts_with('.') || is_hidden(&meta);
-        if hidden && !show_hidden {
+        let (hidden, dot) = (is_hidden(&meta), name.starts_with('.'));
+        if (hidden && !shown.hidden) || (dot && !shown.dot) {
             continue;
         }
         entries.push(Entry {
@@ -160,6 +173,7 @@ pub fn list(dir: &Path, show_hidden: bool) -> io::Result<Vec<Entry>> {
             is_dir: meta.is_dir(),
             size: if meta.is_dir() { 0 } else { meta.len() },
             hidden,
+            dot,
         });
     }
     Ok(entries)
@@ -404,7 +418,7 @@ mod tests {
         fs::write(root.path().join(".DS_Store"), b"").unwrap();
         fs::create_dir(root.path().join("includes")).unwrap();
 
-        let mut entries = list(root.path(), false).unwrap();
+        let mut entries = list(root.path(), Shown::default()).unwrap();
         entries.sort_by(|a, b| a.name.cmp(&b.name));
         let summary: Vec<_> = entries
             .iter()
@@ -412,13 +426,62 @@ mod tests {
             .collect();
         assert_eq!(summary, [("includes", true, 0), ("model.inp", false, 9)]);
         assert_eq!(Path::new(&entries[1].path), root.path().join("model.inp"));
-        assert!(list(&root.path().join("missing"), false).is_err());
+        assert!(list(&root.path().join("missing"), Shown::default()).is_err());
 
-        let shown = list(root.path(), true).unwrap();
+        let dots = Shown {
+            hidden: false,
+            dot: true,
+        };
+        let shown = list(root.path(), dots).unwrap();
         let dot = shown.iter().find(|e| e.name == ".DS_Store").unwrap();
-        assert!(dot.hidden);
+        assert!(dot.dot && !dot.hidden);
         assert_eq!(shown.len(), 3);
-        assert!(!shown.iter().any(|e| e.name == "model.inp" && e.hidden));
+        assert!(
+            !shown
+                .iter()
+                .any(|e| e.name == "model.inp" && (e.hidden || e.dot))
+        );
+    }
+
+    /// Hidden as the OS marks it, apart from a dot first: where this OS can mark it.
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn hidden_by_the_os_and_by_a_dot_apart() {
+        let root = tempfile::tempdir().unwrap();
+        for name in ["plain.inp", "marked.inp", ".dot.inp", ".both.inp"] {
+            fs::write(root.path().join(name), b"").unwrap();
+        }
+        for name in ["marked.inp", ".both.inp"] {
+            let path = root.path().join(name);
+            #[cfg(windows)]
+            let done = std::process::Command::new("attrib")
+                .arg("+h")
+                .arg(&path)
+                .status();
+            #[cfg(target_os = "macos")]
+            let done = std::process::Command::new("chflags")
+                .arg("hidden")
+                .arg(&path)
+                .status();
+            assert!(done.unwrap().success());
+        }
+        let names = |hidden, dot| {
+            let mut names: Vec<_> = list(root.path(), Shown { hidden, dot })
+                .unwrap()
+                .into_iter()
+                .map(|e| e.name)
+                .collect();
+            names.sort();
+            names
+        };
+        assert_eq!(names(false, false), ["plain.inp"]);
+        assert_eq!(names(true, false), ["marked.inp", "plain.inp"]);
+        // A dot first and marked hidden too: hidden, as Windows has it for `.git`.
+        assert_eq!(names(false, true), [".dot.inp", "plain.inp"]);
+        assert_eq!(
+            names(true, true),
+            [".both.inp", ".dot.inp", "marked.inp", "plain.inp"]
+        );
     }
 
     #[test]
@@ -433,11 +496,17 @@ mod tests {
     }
 
     fn names(dir: &Path) -> Vec<String> {
-        let mut names: Vec<_> = list(dir, true)
-            .unwrap()
-            .into_iter()
-            .map(|e| e.name)
-            .collect();
+        let mut names: Vec<_> = list(
+            dir,
+            Shown {
+                hidden: true,
+                dot: true,
+            },
+        )
+        .unwrap()
+        .into_iter()
+        .map(|e| e.name)
+        .collect();
         names.sort();
         names
     }

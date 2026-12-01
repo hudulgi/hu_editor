@@ -194,7 +194,7 @@ impl Bridge {
             "roots" => to_json(dir::roots())?,
             "list_dir" => {
                 let path: PathBuf = arg(args, "path")?;
-                let listed = dir::list(&path, arg(args, "showHidden")?);
+                let listed = dir::list(&path, arg(args, "shown")?);
                 to_json(listed.map_err(problem)?)?
             }
             "path_chain" => json!(dir::chain(&arg::<PathBuf>(args, "path")?)),

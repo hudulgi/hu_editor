@@ -27,6 +27,8 @@ export const ko: Record<keyof typeof en, string> = {
   "menu.goto": "줄 이동…",
   "menu.view": "보기",
   "menu.explorer": "탐색기",
+  "menu.hiddenItems": "숨긴 항목",
+  "menu.dotItems": "점(.)으로 시작하는 항목",
   "menu.lineNumbers": "줄 번호",
   "menu.highlightLine": "현재 줄 강조",
   "menu.syntax": "문법 강조",
@@ -332,7 +334,8 @@ export const ko: Record<keyof typeof en, string> = {
 
   "settings.language": "언어",
   "settings.restoreSession": "시작할 때 지난 파일 다시 열기",
-  "settings.showHidden": "탐색기에 숨김 파일 표시",
+  "settings.showHidden": "탐색기에 숨긴 항목 표시",
+  "settings.showDotFiles": "탐색기에 점(.)으로 시작하는 항목 표시 (.git, .vscode 등)",
 
   "settings.fontFamily": "글꼴",
   "settings.fontDefault": "기본값 (Consolas 계열)",

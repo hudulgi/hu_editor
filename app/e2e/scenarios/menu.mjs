@@ -70,6 +70,8 @@ export default async function (t) {
   check("the view menu shows what is on", await items(), [
     "Command Palette…|Ctrl+Shift+P",
     "✓Explorer|Ctrl+B",
+    "Hidden Items|",
+    "Items Starting with a Dot|",
     "✓Line Numbers|",
     "✓Highlight Current Line|",
     "✓Syntax Highlighting|",
@@ -387,9 +389,10 @@ export default async function (t) {
   await page.mouse.move(1000, 700);
 
   // Enter and space run the item.
-  await press("Alt+v", "ArrowDown", "ArrowDown", "Enter");
+  // Line Numbers, past Explorer, Hidden Items and Items Starting with a Dot.
+  await press("Alt+v", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
   await until("enter runs it", () => page.locator(`${SLOT} .gutter`).count(), 0);
-  await press("Alt+v", "ArrowDown", "ArrowDown", " ");
+  await press("Alt+v", "ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown", " ");
   await until("space runs it", () => page.locator(`${SLOT} .gutter`).count(), 1);
 
   // Alt alone and F10 go to the titles; down opens, and they come back out.

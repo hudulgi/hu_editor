@@ -29,8 +29,16 @@ export interface DirEntry {
   path: string;
   isDir: boolean;
   size: number;
-  /** A dot file or marked hidden by the OS, listed on request or because a revealed path runs through it. */
+  /** Marked hidden by the OS, listed on request or because a revealed path runs through it. */
   hidden?: boolean;
+  /** Named with a dot first, as `.git`. */
+  dot?: boolean;
+}
+
+/** What a listing leaves in besides the usual entries. */
+export interface Shown {
+  hidden: boolean;
+  dot: boolean;
 }
 
 export interface Root {
@@ -116,7 +124,7 @@ export const launchPath = () => invoke<string | null>("launch_path");
 /** The licenses of the third-party software in the app, a file installed with it. */
 export const noticesPath = () => invoke<string>("notices_path");
 export const roots = () => invoke<Root[]>("roots");
-export const listDir = (path: string, showHidden: boolean) => invoke<DirEntry[]>("list_dir", { path, showHidden });
+export const listDir = (path: string, shown: Shown) => invoke<DirEntry[]>("list_dir", { path, shown });
 /** Folders from the root down to `path`, ending with `path`; empty for a relative path. */
 export const pathChain = (path: string) => invoke<string[]>("path_chain", { path });
 export const pathKind = (path: string) => invoke<"file" | "dir" | null>("path_kind", { path });

@@ -13,7 +13,13 @@ export default async function (t) {
     "autosave.inp": "*Node\n",
     "utf8.inp": "** 한글\n*Node\n",
     ".secret": "hidden\n",
+    "marked.inp": "hidden by the OS\n",
   });
+  // Hidden as the OS marks it, where the scenarios can mark it.
+  const { execFileSync } = await import("node:child_process");
+  const canMark = process.platform === "darwin" || process.platform === "win32";
+  if (process.platform === "darwin") execFileSync("chflags", ["hidden", t.path("marked.inp")]);
+  if (process.platform === "win32") execFileSync("attrib", ["+h", t.path("marked.inp")]);
   const app = await t.launch();
   const { page } = app;
   await page.waitForSelector(".empty");
@@ -219,18 +225,31 @@ export default async function (t) {
   await app.okSettings();
   await until("the open .blk follows", app.language, "Abaqus");
 
-  // Hidden files in the explorer, at once.
+  // Hidden files in the explorer, at once: a dot first, and as the OS marks them, apart.
   const inTree = (name) => page.locator(`.explorer .row:has-text('${name}')`).count();
-  await until("a hidden file is not listed", () => inTree(".secret"), 0);
+  const faded = (name) => page.locator(`.explorer .row.hidden:has-text('${name}')`).count();
+  await until("a dot file is not listed (not on Windows, where they are)", () => inTree(".secret"), 0);
   await app.openSettings();
-  await app.toggleSetting("Show hidden files");
+  await app.toggleSetting("start with a dot");
   await app.okSettings();
   await until("listed once asked", () => inTree(".secret"), 1);
   check("with its size", /\d\s*B/.test(await page.locator(`.explorer .row:has-text('.secret')`).textContent()), true);
-  await app.openSettings();
-  await app.toggleSetting("Show hidden files");
-  await app.okSettings();
-  await until("gone again", () => inTree(".secret"), 0);
+  check("faded, as this OS's own explorer has it", await faded(".secret"), 1);
+  await app.menu("View", "Items Starting with a Dot");
+  await until("and from the View menu: gone again", () => inTree(".secret"), 0);
+  check("which is the setting", app.savedSettings()?.showDotFiles, false);
+  if (canMark) {
+    await until("a file the OS hides is not listed", () => inTree("marked.inp"), 0);
+    await app.menu("View", "Hidden Items");
+    await until("Hidden Items: listed", () => inTree("marked.inp"), 1);
+    check("faded", await faded("marked.inp"), 1);
+    check("a dot file still not", await inTree(".secret"), 0);
+    await app.openSettings();
+    check("the setting checked", await page.isChecked(".settings label.check:has-text('Show hidden items') input"), true);
+    await app.toggleSetting("Show hidden items");
+    await app.okSettings();
+    await until("hidden again", () => inTree("marked.inp"), 0);
+  }
 
   // A modal window keeps keys and focus to itself.
   await page.click(`${SLOT} .lines .line`);
@@ -317,7 +336,7 @@ export default async function (t) {
   const blocker = app.settingsPath.replace(/\.json$/, ".json.tmp");
   mkdirSync(blocker);
   await app.openSettings();
-  await app.toggleSetting("Show hidden files");
+  await app.toggleSetting("Show hidden items");
   await app.okSettings();
   await until("a failed save is reported", async () => ((await app.notice()) ?? "").startsWith("Settings could not be saved:"), true);
   rmdirSync(blocker);
@@ -357,4 +376,15 @@ export default async function (t) {
   // With no settings file, the OS language decides.
   const korean = await t.launch({ locale: "ko-KR" });
   check("a Korean OS starts in Korean", await firstMenu(korean), "파일(F)");
+
+  // Hidden files once took in dot files too: whoever showed them goes on seeing both.
+  writeFileSync(app.settingsPath, JSON.stringify({ showHidden: true }));
+  await page.reload();
+  await page.waitForSelector(".menubar");
+  await page.fill(".address input", t.path(""));
+  await page.press(".address input", "Enter");
+  await until("dot files shown, as before", () => inTree(".secret"), 1);
+  await app.openSettings();
+  check("both set", [await page.isChecked(".settings label.check:has-text('Show hidden items') input"), await page.isChecked(".settings label.check:has-text('start with a dot') input")], [true, true]);
+  await app.closeSettings();
 }
