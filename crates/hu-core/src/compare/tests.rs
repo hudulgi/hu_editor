@@ -241,7 +241,8 @@ fn merging_each_kind_of_hunk() {
         // Lines only on the left, in the middle and at the end without a break.
         ("a\nb\nc\n", "a\nc\n", Side::Right, "a\nb\nc\n"),
         ("a\nb\nc\n", "a\nc\n", Side::Left, "a\nc\n"),
-        ("a\nb", "a", Side::Right, "a\nb"),
+        // Into a file with no line break yet: it gets the platform's (CRLF on Windows).
+        ("a\nb", "a", Side::Right, "a{EOL}b"),
         ("a\nb", "a", Side::Left, "a"),
         // At the very start.
         ("x\na\n", "a\n", Side::Right, "x\na\n"),
@@ -270,6 +271,7 @@ fn merging_each_kind_of_hunk() {
         assert_eq!(c.hunk_count(), 1, "{l:?} {r:?}");
         merge(&mut c, [&left, &right], 0, to);
         let doc = if to == Side::Right { &right } else { &left };
+        let expected = expected.replace("{EOL}", if cfg!(windows) { "\r\n" } else { "\n" });
         assert_eq!(content(doc), expected, "{l:?} {r:?} to {to:?}");
         assert_eq!(c.hunk_count(), 0, "{l:?} {r:?} to {to:?}");
         check(&c);
