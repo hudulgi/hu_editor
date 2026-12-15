@@ -1632,7 +1632,7 @@ checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
 name = "hu-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ammonia",
  "base64 0.23.1",
@@ -1652,11 +1652,11 @@ dependencies = [
 
 [[package]]
 name = "hu-diff"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "hu-e2e-bridge"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hu-core",
  "serde",
@@ -1665,7 +1665,7 @@ dependencies = [
 
 [[package]]
 name = "hu-editor"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hu-core",
  "serde",
@@ -1680,7 +1680,7 @@ dependencies = [
 
 [[package]]
 name = "hu-gen"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "itoa",
 ]

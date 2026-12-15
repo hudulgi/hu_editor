@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/hu-core", "crates/hu-diff", "crates/hu-gen", "app/src-tauri", "app/e2e/bridge"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 
 # The core does the heavy scanning; keep it fast even in debug builds of the app.
